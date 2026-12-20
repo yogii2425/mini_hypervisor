@@ -43,6 +43,7 @@ class Hypervisor:
         self.vms = {}
         self.templates = {}
         self.rr_next = 0   # round-robin pointer: whose turn is next in tick()
+        self.last_tick = []  # result of the latest tick, used by the web dashboard
 
     # ------------------------------------------------------------- resource accounting
     @property
@@ -168,6 +169,7 @@ class Hypervisor:
         """One scheduling round: running VMs compete for PHYSICAL cores, round-robin.
         A VM runs only if ALL its vCPU fit on free cores; otherwise it WAITS (CPU ready time)."""
         running = [v for v in self.vms.values() if v.state == RUNNING]
+        self.last_tick = []
         if not running:
             return "No running VMs - nothing to schedule."
         start = self.rr_next % len(running)
@@ -177,9 +179,11 @@ class Hypervisor:
             if vm.vcpu <= cores_left:
                 cores_left -= vm.vcpu
                 vm.run_ticks += 1
+                self.last_tick.append({"name": vm.name, "vcpu": vm.vcpu, "running": True})
                 out.append(f"  {vm.name:<8} RUNNING on {vm.vcpu} core(s)")
             else:
                 vm.ready_ticks += 1
+                self.last_tick.append({"name": vm.name, "vcpu": vm.vcpu, "running": False})
                 out.append(f"  {vm.name:<8} WAITING for a core (CPU ready time: {vm.ready_ticks} tick(s))")
                 if first_waiting is None:
                     first_waiting = running.index(vm)
